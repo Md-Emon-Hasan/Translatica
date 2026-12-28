@@ -114,7 +114,7 @@ def create_trainer(model, tokenizer, train_dataset, eval_dataset, training_args=
         args=training_args,
         train_dataset=train_dataset,
         eval_dataset=eval_dataset,
-        tokenizer=tokenizer,
+        processing_class=tokenizer,
         data_collator=data_collator,
         compute_metrics=compute_metrics,
     )

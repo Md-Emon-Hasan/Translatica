@@ -5,7 +5,9 @@ pydantic>=2.0.0
 pydantic-settings>=2.0.0
 
 # ML dependencies
-transformers>=4.36.0
+# Capped below 5.0: the adapter and the reported BLEU numbers come from a 4.x
+# training run, and 5.0 drops TrainingArguments kwargs this pipeline passes.
+transformers>=4.46.0,<5
 torch>=2.0.0
 sentencepiece>=0.1.99
 peft>=0.7.0
