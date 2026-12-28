@@ -258,9 +258,13 @@ python -m backend.training.train \
 
 ---
 
-## Results
+## Evaluation & Metrics
 
-Scored with **sacreBLEU** on 1,000 held-out `opus_books` en-es pairs, beam size 4.
+### Translation quality
+
+Scored with **sacreBLEU** on 1,000 held-out `opus_books` en-es pairs, beam size 4. The
+same eval set and decoding settings are used for both rows, so the delta is the only
+thing that moved.
 
 | | sacreBLEU | vs base |
 | --- | --- | --- |
@@ -279,9 +283,48 @@ The baseline row is the point. Without it, "19.99 BLEU" says nothing about wheth
 fine-tune helped — `opus-mt-en-es` is already a strong translator, and any adapter has to
 beat it rather than merely score well.
 
+Evaluation runs every epoch (`eval_strategy="epoch"`) with `predict_with_generate=True`,
+and the checkpoint kept is the one with the best BLEU, not the last one
+(`metric_for_best_model="bleu"`, `load_best_model_at_end=True`). Mean generated length is
+tracked alongside BLEU as a cheap guard against truncation and degeneration.
+
+Beyond the score, the notebook prints source / reference / base / tuned side by side —
+BLEU rewards n-gram overlap with a single reference, so a fluent translation that words
+things differently is penalised, and the only way to see what actually changed is to read
+the outputs.
+
 The gain is real but diffuse: on most sentences the base and adapted models produce
 identical output, and the difference shows up as small shifts in word choice. Full
 breakdown on the [model card](https://huggingface.co/emonHasan01/omt-en-es-books).
+
+### What is not measured
+
+- **One metric, one reference.** No chrF, COMET or TER, and no paired-bootstrap
+  significance test on the +2.90 gap. At 1,000 pairs, expect noise of a few tenths of a
+  BLEU point.
+- **One domain.** `opus_books` is translated literature. Technical, conversational and
+  contemporary text are out of distribution, and nothing here measures that.
+
+### Service metrics
+
+Quality is only half of it — the running service reports its own numbers, and they are
+part of the API rather than a separate dashboard.
+
+| Metric | Where |
+| --- | --- |
+| Per-request `duration_ms`, `chunk_count` | `/translate`, `/translate/batch` responses |
+| Totals, today / 7-day / 30-day counts, 30-day daily series | `GET /stats` |
+| Mean source and translated length | `GET /stats` |
+| Cache `size`, `hits`, `misses`, hit rate | `GET /stats` |
+| Base model, adapter metadata, generation config, limits | `GET /model-info` |
+
+Decoding is deterministic (`do_sample=False`), so repeated identical input gives identical
+output — which is what makes both the cache and the BLEU numbers above reproducible.
+
+### Test coverage
+
+193 tests at 98% coverage across `app/` and `training/`, run on every push. See
+[Testing](#testing).
 
 ---
 
